@@ -8,11 +8,13 @@ Based on upstream wled/WLED `main` at 54ad04b (2026-12-04).
 
 | Property | Value | Evidence |
 |---|---|---|
-| Unit | 5 channels × 16 bit, big-endian, order R, G, B, WW, CW | layout verified by captures; channel semantics hypothesis |
-| Frame | N units + 6-byte tail (`03 75 d7 7b ec 08` on one OmniGlow controller) | observed; tail meaning unknown |
-| Line coding | 1250 ns slot, ~250 / ~950 ns high, idle low | observed / upstream measurement |
+| Unit | 5 channels × 16 bit, big-endian; R, G, B, ch4, ch5 (OmniGlow: ch4 warm / ch5 cold white; Flux: reversed) | verified (captures + hardware) |
+| Unit = segment | one unit per cuttable segment: 12.5 cm OmniGlow, 16.6 cm Flux | verified |
+| Frame | N units + 6-byte tail; tail is controller-specific (`03 75 d7 7b ec 08`, `03 4d 34 dd 74 08`), both light a strip | verified |
+| Line coding | 1250 ns slot, ~250 / ~950 ns high, idle low, 5 V | verified (ESP32 RMT drives a Flux strip) |
 | Refresh | original controller ~50 frames/s, ~17.5 ms gap | observed |
-| Unit length | 12.5 cm (OmniGlow) | owner observation, consistent with captures |
+| Colour | per-type calibration tables (xy, CT) + per-channel dimming curve + brightness clamp | measured, implemented in hue-digital-strip (`HueTableEngine`) |
+| Gradients | n points evenly spaced, linear in CIE xy; 75 built-in scenes measured per type | measured, `renderGradient` |
 
 ## Findings in upstream WLED relevant to the design
 
@@ -53,8 +55,18 @@ Based on upstream wled/WLED `main` at 54ad04b (2026-12-04).
 - Licensing: WLED is EUPL-1.2; hue-digital-strip is MIT (compatible for
   inclusion as a dependency).
 
-## Status
+## Status (2026-12-10)
 
-Nothing implemented in this fork yet. Prerequisites: validated Hue colour
-profile (measurement session S1 running) and a hardware test of the protocol
-on a strip.
+Nothing implemented in this fork yet. The prerequisites are now met:
+- **Colour profiles:** measured calibration tables for OmniGlow and Flux are in
+  hue-digital-strip.
+- **Hardware test:** an ESP32 drives a Flux strip with this protocol. The ESPHome
+  component does it on a Gledopto GL-C-017WL-D, with power matching the genuine
+  controller.
+- **Board hint for WLED users:** the GL-C-017WL-D switches the strip supply via GPIO18
+  (high = on). This is the "relay" in WLED's LED preferences.
+- **WLED's own effects** feed 8-bit RGB per pixel. Map each pixel RGB → xy → Hue table
+  per segment, which is how the ESPHome component handles per-segment effects. For
+  uniform colours, use the light's brightness at full precision.
+
+Background: [hue-strip-research docs/colour-model.md](https://github.com/geelenbert/hue-strip-research/blob/research/s1-analysis/docs/colour-model.md).
