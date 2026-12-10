@@ -69,4 +69,4 @@ Nothing implemented in this fork yet. The prerequisites are now met:
   per segment, which is how the ESPHome component handles per-segment effects. For
   uniform colours, use the light's brightness at full precision.
 
-Background: [hue-strip-research docs/colour-model.md](https://github.com/geelenbert/hue-strip-research/blob/research/s1-analysis/docs/colour-model.md).
+Background: [hue-strip-research docs/colour-model.md](https://github.com/geelenbert/hue-strip-research/blob/main/docs/colour-model.md).
