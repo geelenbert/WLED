@@ -1,0 +1,27 @@
+name: Hue strip build
+
+on:
+  push:
+    branches: [feature/hue-digital-strip]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '20', cache: 'npm' }
+      - run: npm ci
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12', cache: 'pip' }
+      - run: pip install -r requirements.txt
+      - name: Build esp32dev_hue
+        run: pio run -e esp32dev_hue
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WLED-esp32dev_hue
+          path: |
+            .pio/build/esp32dev_hue/firmware.bin
+            build_output/release/*.bin
+          if-no-files-found: ignore

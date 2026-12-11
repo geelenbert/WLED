@@ -11,15 +11,16 @@
 constexpr bool busTypeHasRGB(uint8_t type) {
   return !((type >= TYPE_WS2812_1CH_X3 && type <= TYPE_WS2812_WWA) || type == TYPE_ANALOG_1CH || type == TYPE_ANALOG_2CH || type == TYPE_ONOFF);
 }
+constexpr bool busTypeIsHue(uint8_t type)       { return type == TYPE_HUE_OMNIGLOW || type == TYPE_HUE_FLUX; }
 constexpr bool busTypeHasWhite(uint8_t type) {
-  return  (type >= TYPE_WS2812_1CH_X3 && type <= TYPE_WS2812_WWA) ||
+  return  (type >= TYPE_WS2812_1CH_X3 && type <= TYPE_WS2812_WWA) || busTypeIsHue(type) ||
           type == TYPE_SK6812_RGBW || type == TYPE_TM1814 || type == TYPE_TM1815 || type == TYPE_UCS8904 || type == TYPE_UCS7604 ||
           type == TYPE_FW1906 || type == TYPE_WS2805 || type == TYPE_SM16825 ||        // digital types with white channel
           (type > TYPE_ONOFF && type <= TYPE_ANALOG_5CH && type != TYPE_ANALOG_3CH) || // analog types with white channel
           type == TYPE_NET_DDP_RGBW || type == TYPE_NET_ARTNET_RGBW;                   // network types with white channel
 }
 constexpr bool busTypeHasCCT(uint8_t type) {
-  return  type == TYPE_WS2812_WWA    || type == TYPE_SM16825 ||
+  return  type == TYPE_WS2812_WWA    || type == TYPE_SM16825 || busTypeIsHue(type) ||
           type == TYPE_ANALOG_2CH    || type == TYPE_ANALOG_5CH ||
           type == TYPE_FW1906        || type == TYPE_WS2805;
 }
@@ -31,7 +32,8 @@ constexpr bool busTypeIsPWM(uint8_t type)       { return (type >= TYPE_ANALOG_MI
 constexpr bool busTypeIsVirtual(uint8_t type)   { return (type >= TYPE_VIRTUAL_MIN && type <= TYPE_VIRTUAL_MAX); }
 constexpr bool busTypeIsHub75(uint8_t type)     { return (type >= TYPE_HUB75MATRIX_MIN && type <= TYPE_HUB75MATRIX_MAX); }
 constexpr bool busTypeIs16bit(uint8_t type)     { return type == TYPE_UCS8903 || type == TYPE_UCS8904 || type == TYPE_UCS7604 || type == TYPE_SM16825; }
-constexpr bool busTypeMustRefresh(uint8_t type) { return type == TYPE_TM1814 || type == TYPE_TM1815; }
+// Hue strips: the genuine controller refreshes continuously (~50 frames/s), so do we
+constexpr bool busTypeMustRefresh(uint8_t type) { return type == TYPE_TM1814 || type == TYPE_TM1815 || busTypeIsHue(type); }
 constexpr int  busTypeNumPWMPins(uint8_t type)  { return (type - 40); }
 
 constexpr size_t busTypeGetNumberOfPins(uint8_t type) {

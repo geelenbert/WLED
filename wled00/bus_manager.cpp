@@ -1510,6 +1510,100 @@ size_t BusPlaceholder::getPins(uint8_t* pinArray) const {
   return nPins;
 }
 
+
+#ifdef WLED_ENABLE_HUE_STRIP
+// ---------------------------------------------------------------------------------------------
+// BusHue: Philips Hue digital strips via hue-digital-strip (see bus_manager.h)
+// ---------------------------------------------------------------------------------------------
+BusHue::BusHue(const BusConfig &bc)
+: Bus(bc.type, bc.start, RGBW_MODE_MANUAL_ONLY, bc.count, bc.reversed, true)
+{
+  if (!busTypeIsHue(bc.type)) return;
+  const hue_strip::StripProfile *profile =
+      hue_strip::find_strip_profile(bc.type == TYPE_HUE_FLUX ? "hue-flux" : "hue-omniglow");
+  if (!profile) return;
+  if (!PinManager::allocatePin(bc.pins[0], true, PinOwner::BusDigital)) return;
+  _pin = bc.pins[0];
+  _frameCap = hue_strip::frame_size(*profile->protocol, _len);
+  _px    = static_cast<uint32_t*>(calloc(_len, sizeof(uint32_t)));
+  _raw   = new (std::nothrow) hue_strip::RawPixel[_len];
+  _frame = static_cast<uint8_t*>(malloc(_frameCap ? _frameCap : 1));
+  if (!_px || !_raw || !_frame || !_frameCap) { cleanup(); return; }
+  hue_strip::Esp32RmtTransport::Config cfg{static_cast<gpio_num_t>(_pin)};
+  _tr = new (std::nothrow) hue_strip::Esp32RmtTransport(cfg);
+  if (!_tr) { cleanup(); return; }
+  _strip = new (std::nothrow) hue_strip::HueStrip(*profile, *_tr, _len, _raw, _frame, _frameCap);
+  if (!_strip || !_strip->begin()) { cleanup(); return; }
+  _engine = profile->color ? profile->color->engine : nullptr;
+  _hasRgb = true;
+  _hasWhite = true;  // white + CCT slider -> Hue colour temperature path
+  _hasCCT = true;
+  _valid = true;
+  DEBUGBUS_PRINTF_P(PSTR("Bus: Hue strip (%s) on pin %u, %u segments\n"), profile->id, _pin, _len);
+}
+
+void BusHue::cleanup() {
+  _valid = false;
+  delete _strip; _strip = nullptr;
+  delete _tr;    _tr = nullptr;
+  delete[] _raw; _raw = nullptr;
+  free(_px);     _px = nullptr;
+  free(_frame);  _frame = nullptr;
+  if (_pin != 255) PinManager::deallocatePin(_pin, PinOwner::BusDigital);
+  _pin = 255;
+}
+
+void BusHue::setPixelColor(unsigned pix, uint32_t c) {
+  if (!_valid || pix >= _len) return;
+  if (_reversed) pix = _len - pix - 1;
+  _px[pix] = c;
+}
+
+uint32_t BusHue::getPixelColor(unsigned pix) const {
+  if (!_valid || pix >= _len) return 0;
+  if (_reversed) pix = _len - pix - 1;
+  return _px[pix];
+}
+
+void BusHue::show() {
+  if (!_valid || !_engine) return;
+  const float bri = _bri16 / 65280.0f;  // Q8.8, 255<<8 = full
+  // colour temperature for the white channel: CCT slider (0 = warm .. 255 = cold) or Kelvin
+  float mired = 366.0f;                  // Hue default (2700 K)
+  if (_cct >= 1900) mired = 1000000.0f / _cct;
+  else if (_cct >= 0) mired = 500.0f - (_cct * (500.0f - 153.0f)) / 255.0f;
+  for (unsigned i = 0; i < _len; i++) {
+    const uint32_t c = _px[i];
+    const uint8_t r = R(c), g = G(c), b = B(c), w = W(c);
+    const uint8_t m = std::max(r, std::max(g, b));
+    hue_strip::RawPixel out{};
+    if (m > 0 && bri > 0.0f) {
+      hue_strip::RawPixel p{};
+      _engine->map(hue_strip::ColorRequest::RGB((uint16_t)(r * 65535u / m), (uint16_t)(g * 65535u / m),
+                                                (uint16_t)(b * 65535u / m), bri * m / 255.0f), p);
+      out = p;
+    }
+    if (w > 0 && bri > 0.0f) {
+      hue_strip::RawPixel p{};
+      _engine->map(hue_strip::ColorRequest::Mired((uint16_t)(mired + 0.5f), bri * w / 255.0f), p);
+      for (int ch = 0; ch < 5; ch++) {
+        const uint32_t v = (uint32_t)out.channel(ch) + p.channel(ch);
+        out.set_channel(ch, v > 65535u ? 65535u : (uint16_t)v);
+      }
+    }
+    _strip->setRaw(i, out);
+  }
+  _strip->show();
+}
+
+std::vector<LEDType> BusHue::getLEDTypes() {
+  return {
+    {TYPE_HUE_OMNIGLOW, "D", PSTR("Philips Hue OmniGlow")},
+    {TYPE_HUE_FLUX,     "D", PSTR("Philips Hue Flux")},
+  };
+}
+#endif
+
 int BusManager::add(const BusConfig &bc, bool placeholder) {
   DEBUGBUS_PRINTF_P(PSTR("Bus: Config (%d-%d, type:%d, CO:%d, rev:%d, skip:%d, AW:%d kHz:%d, mA:%d/%d, driver:%s)\n"),
     (int)bc.start, (int)(bc.start+bc.count),
@@ -1541,6 +1635,10 @@ int BusManager::add(const BusConfig &bc, bool placeholder) {
 #ifdef WLED_ENABLE_HUB75MATRIX
   } else if (Bus::isHub75(bc.type)) {
     busses.push_back(make_unique<BusHub75Matrix>(bc));
+#endif
+#ifdef WLED_ENABLE_HUE_STRIP
+  } else if (busTypeIsHue(bc.type)) {
+    busses.push_back(make_unique<BusHue>(bc));
 #endif
   } else if (Bus::isDigital(bc.type)) {
     busses.push_back(make_unique<BusDigital>(bc));
@@ -1598,6 +1696,9 @@ void BusManager::printLEDTypesJSON(Print& dest) {
   #ifdef WLED_ENABLE_HUB75MATRIX
   LEDTypesToJson(dest, BusHub75Matrix::getLEDTypes(), first);
   #endif
+  #ifdef WLED_ENABLE_HUE_STRIP
+  LEDTypesToJson(dest, BusHue::getLEDTypes(), first);
+  #endif
   dest.print(']');
 }
 
@@ -1635,6 +1736,7 @@ void BusManager::esp32RMTInvertIdle() {
   unsigned u = 0;
   for (auto &bus : busses) {
     if (bus->getLength()==0 || !bus->isDigital() || bus->is2Pin()) continue;
+    if (busTypeIsHue(bus->getType())) continue; // BusHue: own RMT transport, not a BusDigital
     if (static_cast<BusDigital*>(bus.get())->isParHw()) continue;
     if (u >= WLED_MAX_RMT_CHANNELS) return;
     //assumes that bus number to rmt channel mapping stays 1:1
@@ -1657,7 +1759,7 @@ void BusManager::on() {
   if (PinManager::getPinOwner(LED_BUILTIN) == PinOwner::BusDigital) {
     for (auto &bus : busses) {
       uint8_t pins[2] = {255,255};
-      if (bus->isDigital() && bus->getPins(pins) && bus->isOk()) {
+      if (bus->isDigital() && !busTypeIsHue(bus->getType()) && bus->getPins(pins) && bus->isOk()) {
         if (pins[0] == LED_BUILTIN || pins[1] == LED_BUILTIN) {
           BusDigital &b = static_cast<BusDigital&>(*bus);
           b.begin();
@@ -1787,7 +1889,7 @@ void BusManager::initializeABL() {
       _useABL = true; // at least one bus has ABL set
       uint32_t ESPshare = MA_FOR_ESP / numABLbuses; // share of ESP current per ABL bus
       for (auto &bus : busses) {
-        if (bus->isDigital() && bus->isOk()) {
+        if (bus->isDigital() && !busTypeIsHue(bus->getType()) && bus->isOk()) {
           BusDigital &busd = static_cast<BusDigital&>(*bus);
           uint32_t busLength = busd.getLength();
           uint32_t busDemand = busLength * busd.getLEDCurrent();
@@ -1807,7 +1909,7 @@ void BusManager::applyABL() {
     unsigned milliAmpsSum = 0; // use temporary variable to always return a valid _gMilliAmpsUsed to UI
     unsigned totalLEDs = 0;
     for (auto &bus : busses) {
-      if (bus->isDigital() && bus->isOk()) {
+      if (bus->isDigital() && !busTypeIsHue(bus->getType()) && bus->isOk()) {
         BusDigital &busd = static_cast<BusDigital&>(*bus);
         busd.estimateCurrent(); // sets _milliAmpsTotal, current is estimated for all buses even if they have the limit set to 0
         if (_gMilliAmpsMax == 0)
@@ -1828,7 +1930,7 @@ void BusManager::applyABL() {
 
       // apply brightness limit to each bus; resets bus _colorSum and updates _totalBusBri for next frame
       for (auto &bus : busses) {
-        if (bus->isDigital() && bus->isOk()) {
+        if (bus->isDigital() && !busTypeIsHue(bus->getType()) && bus->isOk()) {
           BusDigital &busd = static_cast<BusDigital&>(*bus);
           busd.applyBriLimit(busd.getLEDCurrent() > 0 ? newBri : 255);
         }

@@ -19,6 +19,10 @@
 #include "pin_manager.h"
 #include <vector>
 #include <memory>
+#ifdef WLED_ENABLE_HUE_STRIP
+#include "hue_strip/strip.h"
+#include "hue_strip/esp32_rmt_transport.h"
+#endif
 #ifdef ARDUINO_ARCH_ESP32
 #include "asyncDNS.h"
 #endif
@@ -363,6 +367,40 @@ class BusNetwork : public Bus {
     String    _hostname;
     #endif
 };
+
+#ifdef WLED_ENABLE_HUE_STRIP
+// Philips Hue digital strips (OmniGlow, Flux) through the shared hue-digital-strip library:
+// one WLED pixel per strip segment; each pixel is mapped through the calibration table
+// measured on genuine Hue controllers (RGB -> CIE xy, white -> colour temperature from the
+// CCT slider, brightness -> measured dimming curve) to 5 x 16-bit channels, then sent
+// with the library's ESP32 RMT transport. WLED gamma is not applied (the table holds the
+// Hue curve); the frame is re-sent continuously like the genuine controller.
+class BusHue : public Bus {
+  public:
+    BusHue(const BusConfig &bc);
+    ~BusHue() { cleanup(); }
+
+    [[gnu::hot]] void setPixelColor(unsigned pix, uint32_t c) override;
+    [[gnu::hot]] uint32_t getPixelColor(unsigned pix) const override;
+    void   show() override;
+    size_t getPins(uint8_t* pinArray = nullptr) const override { if (pinArray) pinArray[0] = _pin; return 1; }
+    size_t getBusSize() const override { return sizeof(BusHue) + (isOk() ? _len * (sizeof(uint32_t) + sizeof(hue_strip::RawPixel)) + _frameCap : 0); }
+    uint8_t getDriverType() const override { return BUSDRV_RMT; }
+    void   cleanup();
+
+    static std::vector<LEDType> getLEDTypes();
+
+  private:
+    uint8_t                         _pin = 255;
+    uint32_t                       *_px = nullptr;     // WLED colours as set (WRGB, before gamma)
+    hue_strip::RawPixel            *_raw = nullptr;    // 5 x 16-bit per segment
+    uint8_t                        *_frame = nullptr;
+    size_t                          _frameCap = 0;
+    hue_strip::Esp32RmtTransport   *_tr = nullptr;
+    hue_strip::HueStrip            *_strip = nullptr;
+    const hue_strip::ColorEngine   *_engine = nullptr;
+};
+#endif
 
 // Placeholder for buses that we can't construct due to resource limitations
 // This preserves the configuration so it can be read back to the settings pages
