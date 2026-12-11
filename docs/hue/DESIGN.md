@@ -55,9 +55,13 @@ Based on upstream wled/WLED `main` at 54ad04b (2026-12-04).
 - Licensing: WLED is EUPL-1.2; hue-digital-strip is MIT (compatible for
   inclusion as a dependency).
 
-## Status (2026-12-10)
+## Status (2026-12-11)
 
-Nothing implemented in this fork yet. The prerequisites are now met:
+**Implemented** as `BusHue` (see [README.md](README.md)). It is a dedicated bus rather
+than a change to `BusDigital`: the Hue mapping needs the 16-bit calibration tables, not
+WLEDpixelBus encoding. Code paths that assume `isDigital()` means `BusDigital` skip Hue
+buses. It builds in CI (`esp32dev_hue`, 1.64 MB of 1.9 MB) and still needs its first
+hardware run. Original prerequisites, now met:
 - **Colour profiles:** measured calibration tables for OmniGlow and Flux are in
   hue-digital-strip.
 - **Hardware test:** an ESP32 drives a Flux strip with this protocol. The ESPHome
