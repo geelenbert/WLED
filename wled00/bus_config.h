@@ -11,7 +11,7 @@
 constexpr bool busTypeHasRGB(uint8_t type) {
   return !((type >= TYPE_WS2812_1CH_X3 && type <= TYPE_WS2812_WWA) || type == TYPE_ANALOG_1CH || type == TYPE_ANALOG_2CH || type == TYPE_ONOFF);
 }
-constexpr bool busTypeIsHue(uint8_t type)       { return type == TYPE_HUE_OMNIGLOW || type == TYPE_HUE_FLUX; }
+constexpr bool busTypeIsHue(uint8_t type)       { return type == TYPE_HUE_OMNIGLOW || type == TYPE_HUE_FLUX || type == TYPE_HUE_GRADIENT; }
 constexpr bool busTypeHasWhite(uint8_t type) {
   return  (type >= TYPE_WS2812_1CH_X3 && type <= TYPE_WS2812_WWA) || busTypeIsHue(type) ||
           type == TYPE_SK6812_RGBW || type == TYPE_TM1814 || type == TYPE_TM1815 || type == TYPE_UCS8904 || type == TYPE_UCS7604 ||

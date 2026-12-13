@@ -1,6 +1,6 @@
-# Philips Hue digital strips in WLED (OmniGlow, Flux)
+# Philips Hue digital strips in WLED (OmniGlow, Flux, gradient lightstrip)
 
-This fork adds native support for Philips Hue OmniGlow and Flux lightstrips. It uses the
+This fork adds native support for Philips Hue OmniGlow, Flux and gradient (LCX004) lightstrips. It uses the
 shared library [hue-digital-strip](https://github.com/geelenbert/hue-digital-strip), which
 holds the calibration measured on genuine Hue controllers. WLED effects, palettes,
 segments, presets, playlists, sync and the Home Assistant WLED integration all work on top.
@@ -23,7 +23,8 @@ flowchart LR
 ```
 
 - **Pixels and segments:** one WLED pixel is one cuttable strip segment (OmniGlow
-  12.5 cm, Flux 16.6 cm). Pixel 0 is the segment at the controller end.
+  12.5 cm, Flux 16.6 cm; the 2 m gradient lightstrip has 16 units of 12.5 cm). Pixel 0 is
+  the segment at the controller end.
 - **Brightness:** WLED brightness and the pixel level map to Hue brightness, and the
   measured per-channel dimming curve and brightness clamp are applied.
 - **Gamma:** WLED's colour gamma is not used for this bus, because the table already
@@ -48,7 +49,8 @@ flash; leave one out with `-D HUE_STRIP_EXCLUDE_HUE_FLUX_TABLE` or
 ## Setup
 
 1. In **LED Preferences**, add an output and set:
-   - **Type:** "Philips Hue OmniGlow" or "Philips Hue Flux";
+   - **Type:** "Philips Hue OmniGlow", "Philips Hue Flux" or "Philips Hue gradient lightstrip"
+     (2 m LCX004: length 16);
    - **Data GPIO;**
    - **Length:** the number of segments (strip length / segment length).
 2. Leave **Color order**, **Auto white** and **LED current** as they are; this bus does

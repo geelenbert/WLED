@@ -1520,7 +1520,8 @@ BusHue::BusHue(const BusConfig &bc)
 {
   if (!busTypeIsHue(bc.type)) return;
   const hue_strip::StripProfile *profile =
-      hue_strip::find_strip_profile(bc.type == TYPE_HUE_FLUX ? "hue-flux" : "hue-omniglow");
+      hue_strip::find_strip_profile(bc.type == TYPE_HUE_FLUX ? "hue-flux"
+                                    : bc.type == TYPE_HUE_GRADIENT ? "hue-gradient" : "hue-omniglow");
   if (!profile) return;
   if (!PinManager::allocatePin(bc.pins[0], true, PinOwner::BusDigital)) return;
   _pin = bc.pins[0];
@@ -1600,6 +1601,7 @@ std::vector<LEDType> BusHue::getLEDTypes() {
   return {
     {TYPE_HUE_OMNIGLOW, "D", PSTR("Philips Hue OmniGlow")},
     {TYPE_HUE_FLUX,     "D", PSTR("Philips Hue Flux")},
+    {TYPE_HUE_GRADIENT, "D", PSTR("Philips Hue gradient lightstrip")},
   };
 }
 #endif
