@@ -34,17 +34,29 @@ flowchart LR
 
 ## Build
 
-Build environment `esp32dev_hue` (classic ESP32, 4 MB flash, 1.8 MB app partition):
+Two build environments (classic ESP32, 4 MB flash, 1.8 MB app partition):
+
+| Environment | Strip types |
+|---|---|
+| `esp32dev_hue` | OmniGlow, Flux |
+| `esp32dev_hue_gradient` | gradient lightstrip (LCX004), OmniGlow |
 
 ```
-pio run -e esp32dev_hue
+pio run -e esp32dev_hue            # or esp32dev_hue_gradient
 ```
 
-The CI workflow `Hue strip build` builds it on every push to this branch and keeps the
-firmware as an artifact. To use another board, add `-D WLED_ENABLE_HUE_STRIP` and the
-`hue-digital-strip` library to its environment. Each strip type costs about 160 KB of
-flash; leave one out with `-D HUE_STRIP_EXCLUDE_HUE_FLUX_TABLE` or
-`-D HUE_STRIP_EXCLUDE_HUE_OMNIGLOW_TABLE`.
+The CI workflow `Hue strip build` builds both on every push to this branch and keeps the
+firmware as an artifact. All three types do not fit next to WLED in one 1.8 MB partition:
+- OmniGlow and Flux cost about 160 KB of flash each;
+- the gradient lightstrip costs about 250 KB, because its controller needs a larger model.
+
+A type is left out with `-D HUE_STRIP_EXCLUDE_HUE_OMNIGLOW_TABLE`,
+`-D HUE_STRIP_EXCLUDE_HUE_FLUX_TABLE` or `-D HUE_STRIP_EXCLUDE_HUE_GRADIENT_TABLE`. It then
+disappears from the LED type list. Both environments leave out Hue-bridge sync and Loxone
+for space.
+
+To use another board, add `-D WLED_ENABLE_HUE_STRIP` and the `hue-digital-strip` library
+to its environment.
 
 ## Setup
 

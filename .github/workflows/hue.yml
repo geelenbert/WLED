@@ -16,12 +16,15 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12', cache: 'pip' }
       - run: pip install -r requirements.txt
-      - name: Build esp32dev_hue
+      - name: Build esp32dev_hue (OmniGlow + Flux)
         run: pio run -e esp32dev_hue
+      - name: Build esp32dev_hue_gradient (gradient lightstrip + OmniGlow)
+        run: pio run -e esp32dev_hue_gradient
       - uses: actions/upload-artifact@v4
         with:
-          name: WLED-esp32dev_hue
+          name: WLED-hue-firmware
           path: |
             .pio/build/esp32dev_hue/firmware.bin
+            .pio/build/esp32dev_hue_gradient/firmware.bin
             build_output/release/*.bin
           if-no-files-found: ignore

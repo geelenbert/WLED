@@ -1599,9 +1599,16 @@ void BusHue::show() {
 
 std::vector<LEDType> BusHue::getLEDTypes() {
   return {
+    // types whose calibration table is left out of the build are not offered
+    #ifndef HUE_STRIP_EXCLUDE_HUE_OMNIGLOW_TABLE
     {TYPE_HUE_OMNIGLOW, "D", PSTR("Philips Hue OmniGlow")},
+    #endif
+    #ifndef HUE_STRIP_EXCLUDE_HUE_FLUX_TABLE
     {TYPE_HUE_FLUX,     "D", PSTR("Philips Hue Flux")},
+    #endif
+    #ifndef HUE_STRIP_EXCLUDE_HUE_GRADIENT_TABLE
     {TYPE_HUE_GRADIENT, "D", PSTR("Philips Hue gradient lightstrip")},
+    #endif
   };
 }
 #endif
